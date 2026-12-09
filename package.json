@@ -10,7 +10,9 @@
     "format": "biome format --write",
     "format:ci": "biome format --reporter=github --verbose",
     "lint": "biome lint --write",
-    "lint:ci": "biome lint --reporter=github --verbose"
+    "lint:ci": "biome lint --reporter=github --verbose",
+    "test": "bun test",
+    "preview:releases": "bun scripts/preview-releases.ts"
   },
   "keywords": [],
   "author": "github.com/coder",
