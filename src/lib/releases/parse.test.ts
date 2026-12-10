@@ -51,7 +51,7 @@ describe("security card", () => {
     const { components, roles } = renderCard(card, opts);
     expect(roles).toEqual(["111", "222"]);
     const { texts } = collectStrings(components);
-    expect(texts[0]).toBe("<@&111> <@&222> Security update available");
+    expect(texts[0]).toBe("<@&111> <@&222>");
     expect(texts.join("\n")).toContain(
       "Severity: 🔴 **CRITICAL** (raised from High at <t:1796836500:t>)",
     );

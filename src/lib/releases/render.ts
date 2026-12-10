@@ -121,8 +121,11 @@ function container(
   };
 }
 
-function mentionLine(roles: string[], message: string): string {
-  return [...roles.map((id) => `<@&${id}>`), message].join(" ");
+// The role pings, alone above the card. The card itself carries the message.
+// Nothing when no roles are pinged, since Discord rejects empty text.
+function mentions(roles: string[]): ReturnType<typeof text>[] {
+  if (roles.length === 0) return [];
+  return [text(roles.map((id) => `<@&${id}>`).join(" "))];
 }
 
 function definedRoles(...ids: (string | undefined)[]): string[] {
@@ -199,10 +202,7 @@ function renderRelease(
 
   return {
     roles,
-    components: [
-      text(mentionLine(roles, `Coder ${release.tag} is out`)),
-      container(COLORS.release, body),
-    ],
+    components: [...mentions(roles), container(COLORS.release, body)],
   };
 }
 
@@ -268,10 +268,7 @@ function renderPatch(card: PatchCard, opts: RenderOptions): RenderedMessage {
 
   return {
     roles,
-    components: [
-      text(mentionLine(roles, title)),
-      container(COLORS.patch, body),
-    ],
+    components: [...mentions(roles), container(COLORS.patch, body)],
   };
 }
 
@@ -306,7 +303,7 @@ function renderSecurity(
   return {
     roles,
     components: [
-      text(mentionLine(roles, "Security update available")),
+      ...mentions(roles),
       container(COLORS[card.severity], [
         text(`${title}\n${severityLine(card)}`),
         separator(),

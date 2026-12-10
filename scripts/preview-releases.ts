@@ -9,6 +9,14 @@
 // ping everyone with the role who can see the channel.
 
 import { parseArgs } from "node:util";
+import {
+  Client,
+  Events,
+  GatewayIntentBits,
+  type Message,
+  MessageFlags,
+  type SendableChannels,
+} from "discord.js";
 import { GitHubClient } from "../src/lib/releases/github.js";
 import type { Card, Release, VersionRow } from "../src/lib/releases/model.js";
 import { toRef } from "../src/lib/releases/model.js";
@@ -20,14 +28,6 @@ import {
   HIGH_NEWER,
   REPO,
 } from "../src/lib/releases/testdata.js";
-
-import {
-  Client,
-  GatewayIntentBits,
-  type Message,
-  MessageFlags,
-  type SendableChannels,
-} from "discord.js";
 
 const { values } = parseArgs({
   options: {
@@ -167,7 +167,7 @@ async function main(channel: SendableChannels) {
 }
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds] });
-client.once("ready", async () => {
+client.once(Events.ClientReady, async () => {
   try {
     const channel = await client.channels.fetch(values.channel ?? "");
     if (!channel?.isSendable()) throw new Error("channel is not sendable");
