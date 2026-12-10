@@ -56,6 +56,10 @@ describe("security card", () => {
       "Severity: 🔴 **CRITICAL** (raised from High at <t:1796836500:t>)",
     );
     expect(texts.join("\n")).toContain("**2.40** → [v2.40.1](");
+    // Advisories are grouped: one heading per severity, then bullets.
+    const list = texts.find((t) => t.startsWith("**Advisories**")) ?? "";
+    expect(list.match(/\*\*HIGH\*\*/g)).toHaveLength(1);
+    expect(list).toMatch(/^\*\*HIGH\*\*\n- \[/m);
   });
 
   test("uses an orange stripe for High and red for Critical", () => {

@@ -143,9 +143,20 @@ export function sortAdvisories(advisories: AdvisoryRef[]): AdvisoryRef[] {
   );
 }
 
-export function advisoryLine(advisory: AdvisoryRef): string {
-  const { severity, title, url } = advisory;
-  return `${DOTS[severity]} **${severityLabel(severity)}** [${linkTitle(title)}](${url})`;
+// One bold severity heading (no dot: emoji render too large next to small
+// card text), then that severity's advisories as a bullet list,
+// most severe first.
+export function advisoryLines(advisories: AdvisoryRef[]): string[] {
+  const lines: string[] = [];
+  let current: Severity | undefined;
+  for (const { severity, title, url } of sortAdvisories(advisories)) {
+    if (severity !== current) {
+      lines.push(`**${severityLabel(severity)}**`);
+      current = severity;
+    }
+    lines.push(`- [${linkTitle(title)}](${url})`);
+  }
+  return lines;
 }
 
 export function noteLine(advisory: AdvisoryRef): string {
@@ -283,7 +294,7 @@ function severityLine(card: SecurityCard | FixedCard): string {
 function advisoryList(advisories: AdvisoryRef[], footer?: string): string {
   return [
     "**Advisories**",
-    ...sortAdvisories(advisories).map(advisoryLine),
+    ...advisoryLines(advisories),
     ...(footer ? [footer] : []),
   ].join("\n");
 }

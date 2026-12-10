@@ -41,6 +41,10 @@ const GHSA_RE = /\/security\/advisories\/(GHSA(?:-[0-9a-z]{4}){3})/gi;
 const ROW_RE = /^\*\*(\d+\.\d+)\*\* → \[(v\d+\.\d+\.\d+)\]\(/;
 const ADVISORY_RE =
   /^\S+ \*\*(CRITICAL|HIGH|MEDIUM|LOW)\*\* \[(.+)\]\((https:\/\/\S+\/(GHSA(?:-[0-9a-z]{4}){3}))\)$/i;
+// Grouped list: a severity heading, then one bullet per advisory.
+const SEVERITY_HEADING_RE = /^(?:\S+ )?\*\*(CRITICAL|HIGH|MEDIUM|LOW)\*\*$/i;
+const ADVISORY_ITEM_RE =
+  /^- \[(.+)\]\((https:\/\/\S+\/(GHSA(?:-[0-9a-z]{4}){3}))\)$/i;
 const NOTE_RE =
   /^\S+ Includes an? (Critical|High|Medium|Low) security fix: \[(.+)\]\((https:\/\/\S+\/(GHSA(?:-[0-9a-z]{4}){3}))\)$/i;
 const SEVERITY_RE =
@@ -105,6 +109,32 @@ function parseAdvisoryLines(lines: string[], re: RegExp): AdvisoryRef[] {
   return out;
 }
 
+// Reads the grouped advisory list. Also accepts the older one-line form
+// ("dot **HIGH** [title](url)") so cards posted before the change still parse.
+function parseAdvisoryList(lines: string[]): AdvisoryRef[] {
+  const out: AdvisoryRef[] = [];
+  let current: Severity | undefined;
+  for (const line of lines) {
+    const heading = SEVERITY_HEADING_RE.exec(line);
+    if (heading) {
+      current = severityOf(heading[1]);
+      continue;
+    }
+    const item = ADVISORY_ITEM_RE.exec(line);
+    if (item && current) {
+      out.push({
+        severity: current,
+        title: item[1],
+        url: item[2],
+        ghsa: item[3].toUpperCase(),
+      });
+      continue;
+    }
+    out.push(...parseAdvisoryLines([line], ADVISORY_RE));
+  }
+  return out;
+}
+
 export function parseMessage(message: HistoryMessage): ParsedMessage {
   const { texts, urls } = collectStrings(message.components);
   const kind = detectKind(texts);
@@ -126,7 +156,7 @@ export function parseMessage(message: HistoryMessage): ParsedMessage {
   const sev = SEVERITY_RE.exec(texts.join("\n"));
   const severity = severityOf(sev?.[1]) ?? "high";
   const rows = parseRows(lines);
-  const advisories = parseAdvisoryLines(lines, ADVISORY_RE);
+  const advisories = parseAdvisoryList(lines);
 
   if (kind === "fixed") {
     parsed.fixed = { kind, severity, rows, advisories };
