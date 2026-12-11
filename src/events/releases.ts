@@ -5,6 +5,7 @@
 
 import { config, validateReleaseNotifierConfig } from "@lib/config.js";
 import { GitHubClient } from "@lib/releases/github.js";
+import type { Advisory } from "@lib/releases/model.js";
 import {
   addSecurityNotes,
   type ParsedMessage,
@@ -32,13 +33,22 @@ const HOUR = 60 * MINUTE;
 
 type ReleasesChannel = TextChannel | NewsChannel;
 
+export type ReleaseSource = Pick<
+  GitHubClient,
+  "listReleases" | "listAdvisories"
+>;
+
 export class ReleaseNotifier {
   private readonly cfg = config.releaseNotifier;
-  private readonly github: GitHubClient;
+  private readonly github: ReleaseSource;
   private lastAdvisoryCheck = 0;
 
-  constructor(private readonly client: Client) {
-    this.github = new GitHubClient(this.cfg.repo, this.cfg.githubToken);
+  constructor(
+    private readonly client: Client,
+    github?: ReleaseSource,
+  ) {
+    this.github =
+      github ?? new GitHubClient(this.cfg.repo, this.cfg.githubToken);
   }
 
   private get since(): number {
@@ -120,11 +130,19 @@ export class ReleaseNotifier {
     const now = Date.now();
     const releases = await this.github.listReleases();
 
+    // A failed advisory check must not hold up release cards. It counts as a
+    // check, so it is retried on the advisory schedule instead of every minute.
+    let advisories: Advisory[] | null = null;
     const advisoriesDue =
       now - this.lastAdvisoryCheck >= this.cfg.advisoryPollMinutes * MINUTE;
-    const advisories = advisoriesDue
-      ? await this.github.listAdvisories(this.since)
-      : null;
+    if (advisoriesDue) {
+      this.lastAdvisoryCheck = now;
+      try {
+        advisories = await this.github.listAdvisories(this.since);
+      } catch (err) {
+        console.error("[releases]", "advisory check failed", err);
+      }
+    }
 
     const history = await this.history(channel);
     const { actions, patchDueAt } = plan({
@@ -135,10 +153,15 @@ export class ReleaseNotifier {
       options: this.plannerOptions,
     });
 
+    // One failing post or edit must not block the others. The next run plans
+    // from the channel again, so a failed action is simply retried.
     for (const action of actions) {
-      await this.apply(channel, action, history);
+      try {
+        await this.apply(channel, action, history);
+      } catch (err) {
+        console.error("[releases]", `${action.type} failed`, err);
+      }
     }
-    if (advisoriesDue) this.lastAdvisoryCheck = now;
 
     return this.nextDelay(now, releases[0]?.publishedAt, patchDueAt);
   }

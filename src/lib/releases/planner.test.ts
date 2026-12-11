@@ -273,6 +273,15 @@ describe("security advisories", () => {
     ]);
   });
 
+  test("advisories older than 45 days are never posted", () => {
+    // Their card may have scrolled out of the 100 messages the bot reads.
+    const channel = new Channel();
+    const old = run(channel, "2027-02-01T00:00:00Z", [], [HIGH_9JW5, LOW_3FMR]);
+    expect(old.actions).toEqual([]);
+    const fresh = run(channel, "2027-01-01T00:00:00Z", [], [HIGH_9JW5]);
+    expect(fresh.actions).toHaveLength(1);
+  });
+
   test("advisories already on a card are never posted twice", () => {
     const channel = new Channel();
     run(channel, "2026-12-09T15:05:00Z", DEC_8, [HIGH_9JW5]);

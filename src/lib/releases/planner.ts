@@ -32,6 +32,9 @@ export interface PlannerOptions {
   fixedGroupMs: number;
   // Releases older than this are never announced, as a safety net.
   maxReleaseAgeMs: number;
+  // Same for advisories: the bot only remembers what is in the channel's last
+  // 100 messages, so an old card that scrolled out must not be posted again.
+  maxAdvisoryAgeMs: number;
 }
 
 export const DEFAULT_PLANNER_OPTIONS: Omit<PlannerOptions, "since"> = {
@@ -40,6 +43,7 @@ export const DEFAULT_PLANNER_OPTIONS: Omit<PlannerOptions, "since"> = {
   securityEditWindowMs: 30 * 24 * 60 * 60 * 1000,
   fixedGroupMs: 24 * 60 * 60 * 1000,
   maxReleaseAgeMs: 14 * 24 * 60 * 60 * 1000,
+  maxAdvisoryAgeMs: 45 * 24 * 60 * 60 * 1000,
 };
 
 export interface PlanInput {
@@ -157,6 +161,7 @@ function planAdvisories(input: PlanInput, unannounced: Set<string>): Action[] {
     .filter(
       (a) =>
         a.publishedAt >= options.since &&
+        now - a.publishedAt <= options.maxAdvisoryAgeMs &&
         !seen.has(a.ghsa.toUpperCase()) &&
         a.fixedTags.length > 0,
     )
