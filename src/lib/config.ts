@@ -62,6 +62,38 @@ interface Config {
     };
   };
 
+  // Posts coder/coder releases and security advisories to #releases.
+  // Disabled by default. See AGENTS.md, "#releases notifier".
+  releaseNotifier: {
+    enabled: boolean;
+    channelId?: string;
+    // Pinged for new vX.Y.0 releases and High/Critical security updates.
+    releasesRoleId?: string;
+    // Pinged for patch batches and High/Critical security updates.
+    patchReleasesRoleId?: string;
+    repo: string;
+    // ISO date. Releases and advisories published earlier are ignored, so
+    // turning the notifier on does not announce old items.
+    since?: string;
+    // Optional, read-only. Raises the GitHub API rate limit from 60/hour.
+    githubToken?: string;
+    pollMinutes: number;
+    // Faster polling for busyHours after the newest release.
+    busyPollMinutes: number;
+    busyHours: number;
+    advisoryPollMinutes: number;
+    // Patches are batched until none has appeared for this long.
+    patchQuietMinutes: number;
+    // Advisories whose fix shipped more than this long before them get a
+    // no-ping card.
+    lateAdvisoryDays: number;
+    // Publish posts to following servers when the channel is an
+    // announcement channel.
+    publish: boolean;
+    // Log what would be posted instead of posting.
+    dryRun: boolean;
+  };
+
   presenceDelay: number;
 }
 
@@ -91,6 +123,18 @@ export const { config, layers } = await loadConfig<Config>({
         enabled: true,
         namespace: "#help",
       },
+    },
+    releaseNotifier: {
+      enabled: false,
+      repo: "coder/coder",
+      pollMinutes: 30,
+      busyPollMinutes: 10,
+      busyHours: 3,
+      advisoryPollMinutes: 30,
+      patchQuietMinutes: 120,
+      lateAdvisoryDays: 30,
+      publish: true,
+      dryRun: false,
     },
   },
   mandatory: [
@@ -145,6 +189,17 @@ config.linearBridge.labels.enabled = bool(
   true,
 );
 
+const notifier = config.releaseNotifier;
+notifier.enabled = bool(notifier.enabled, false);
+notifier.publish = bool(notifier.publish, true);
+notifier.dryRun = bool(notifier.dryRun, false);
+notifier.pollMinutes = num(notifier.pollMinutes, 30);
+notifier.busyPollMinutes = num(notifier.busyPollMinutes, 10);
+notifier.busyHours = num(notifier.busyHours, 3);
+notifier.advisoryPollMinutes = num(notifier.advisoryPollMinutes, 30);
+notifier.patchQuietMinutes = num(notifier.patchQuietMinutes, 120);
+notifier.lateAdvisoryDays = num(notifier.lateAdvisoryDays, 30);
+
 // linearBridge fields are conditionally required: only when the bridge is
 // enabled. configmasher's `mandatory` list is static, so validate here and exit
 // the same way a missing mandatory field would.
@@ -161,6 +216,26 @@ export function validateLinearBridgeConfig(): void {
     console.error(
       "[config]",
       "linearBridge.enabled is true but required config is missing:",
+      missing.join(", "),
+    );
+    process.exit(1);
+  }
+}
+
+// releaseNotifier fields are required only when it is enabled.
+export function validateReleaseNotifierConfig(): void {
+  const { releaseNotifier } = config;
+  if (!releaseNotifier.enabled) return;
+
+  const missing: string[] = [];
+  if (!releaseNotifier.channelId) missing.push("releaseNotifier.channelId");
+  if (!releaseNotifier.since || Number.isNaN(Date.parse(releaseNotifier.since)))
+    missing.push("releaseNotifier.since (an ISO date)");
+
+  if (missing.length > 0) {
+    console.error(
+      "[config]",
+      "releaseNotifier.enabled is true but required config is missing:",
       missing.join(", "),
     );
     process.exit(1);

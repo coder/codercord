@@ -5,6 +5,7 @@ import registerCommandEvents from "./events/commands.js";
 import registerWalkthroughEvents from "./events/walkthrough.js";
 import registerMessageEvents from "./events/messages.js";
 import registerChannelEvents from "./events/channels.js";
+import registerReleaseEvents from "./events/releases.js";
 import { registerBridge, backfillBridge } from "@bridge/core/bridge.js";
 
 import {
@@ -59,6 +60,7 @@ client.once(Events.ClientReady, () => {
   registerWalkthroughEvents(client);
   registerMessageEvents(client);
   registerChannelEvents(client);
+  registerReleaseEvents(client);
   registerBridge(client);
 
   shufflePresence();
