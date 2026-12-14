@@ -28,5 +28,13 @@
         "enabled": true,
         "groupName": "Discord (#help)"
       }
+    },
+
+    "releaseNotifier": {
+      "enabled": false,
+      "channelId": "984553991545446411",
+      "releasesRoleId": "1315439680220565584",
+      "patchReleasesRoleId": "1580209436302114867",
+      "since": "2026-12-15T00:00:00Z"
     }
 }

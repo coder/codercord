@@ -22,11 +22,14 @@ discord.js v14.
 | Format          | `bun format`       | Biome, writes changes.                 |
 | Lint            | `bun lint`         | Biome, writes fixes.                   |
 | Deploy commands | `bun src/deploy-commands.ts` | Registers guild slash commands. |
+| Test            | `bun test`         | Unit tests (`bun:test`).               |
+| Preview cards   | `bun preview:releases` | Posts sample #releases cards to a test channel. |
 
 CI runs `bun format:ci` and `bun lint:ci` (report-only, non-writing). Run
 `bun format` and `bun lint` locally before pushing so CI passes.
 
-There is no test suite.
+`bun test` runs the unit tests (`*.test.ts`, currently the #releases
+notifier). CI runs them too.
 
 ## Project layout
 
@@ -37,15 +40,17 @@ src/
   commands/
     index.ts            Aggregates every command into a name -> command map.
     util/               close, reopen, walkthrough.
-  events/               commands, messages, channels, walkthrough, bridge handlers.
+  events/               commands, messages, channels, walkthrough, bridge handlers,
+                        releases (#releases notifier).
   bridge/
     linear/             Discord -> Linear mirror (client, api, orchestration).
   lib/
     config.ts           Typed config loader + mandatory field list.
     discord/            channels, users, messages, help, helpThread helpers.
+    releases/           #releases notifier: GitHub client, planner, renderer, parser.
   ui/components/        StringSelectMenu builders for the walkthrough.
 scripts/
-  discord-linear-sync.ts  One-shot Linear backfill (bun run sync:linear).
+  preview-releases.ts   Posts sample #releases cards to a test channel.
 assets/tags.json        Canned response text.
 ```
 
@@ -57,6 +62,60 @@ into Linear via `src/bridge/linear`. It reads enriched thread state through
 `new HelpThread(thread)` (`src/lib/discord/helpThread.ts`), whose getters derive
 status/waiting/tags from the thread's applied tags. Disabled by default via
 `config.linearBridge.enabled`.
+
+## #releases notifier
+
+`src/events/releases.ts` posts coder/coder releases and security advisories
+to #releases. Disabled by default via `config.releaseNotifier.enabled`. The
+rules are pure functions in `src/lib/releases/planner.ts`, covered by
+`bun test`.
+
+- **New release** (`vX.Y.0`): blue card, pings `releasesRoleId`, posted on
+  the next poll.
+- **Patches**: batched until no new patch has appeared for
+  `patchQuietMinutes` (2 hours), then one gray card with a "find your
+  version, update to" table. Pings `patchReleasesRoleId`.
+- **High/Critical advisory** (published, public API only): orange (High) or
+  red (Critical) card that pings both roles. A later High/Critical advisory
+  whose fixed versions are already on the latest security card is edited
+  into that card instead: no new post, no ping. If it raises the severity,
+  the card says "raised from High at <time>". A new card and ping happen only
+  when some release line needs a newer version.
+- **Late advisory** (fix shipped more than `lateAdvisoryDays` before the
+  advisory) and **Low/Medium advisories without a matching card**: one
+  no-ping "already available" card, which absorbs more entries for 24 hours.
+- **Low/Medium advisory**: a quiet note is edited onto the release or patch
+  card that shipped the fix.
+- Only versions that exist as GitHub releases are listed. Items published
+  before `releaseNotifier.since` are ignored, so turning it on does not
+  announce old releases.
+
+State lives in the channel: each run reads the bot's last 100 messages there
+and parses its own cards (`src/lib/releases/parse.ts`) to see which tags and
+advisories are already posted and what the latest security card says. Keep
+`render.ts` and `parse.ts` in sync when changing card text.
+
+Polling: every `pollMinutes` (30), or `busyPollMinutes` (10) for `busyHours`
+(3) after the newest release, derived from GitHub release dates so restarts
+are safe. Advisories are checked every `advisoryPollMinutes` (30). Posts in
+an announcement channel are published to following servers (`publish`).
+Role mentions are only allowed when a card is first posted; edits never ping.
+
+The bot needs View Channel, Send Messages and Read Message History in the
+channel. Sending in an announcement channel also lets it publish its own
+posts. `githubToken` is optional (`Codercord_releaseNotifier__githubToken`);
+without it GitHub allows 60 requests an hour per IP.
+
+To check the cards in a test channel, with test roles so nobody real is
+pinged:
+
+```sh
+Codercord_token=... bun preview:releases --channel <id> \
+  --releases-role <id> --patch-role <id>
+```
+
+To run the notifier itself against a test channel, point `channelId` and the
+role IDs at test values, or set `dryRun` to log instead of posting.
 
 ## Conventions
 

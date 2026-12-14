@@ -18,3 +18,5 @@ jobs:
           bun install --frozen-lockfile
           bun format:ci
           bun lint:ci
+      - name: Test
+        run: bun test
