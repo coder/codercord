@@ -46,13 +46,26 @@ function sectionLines(
   return out;
 }
 
-// Strips the "(#123, abc123)" PR/commit suffix and other release-tool noise.
+// Trailing groups added by the release tooling, in any order and number:
+// "(#123, abc1234)", "(#123, #124)", "(@author)", "(2.40)", "(backport 2.40)".
+const SUFFIX_RE =
+  /(?:\s*\((?:#\d+(?:,\s*(?:#\d+|[0-9a-f]{7,40}))*|@[\w-]+(?:,\s*@[\w-]+)*|(?:backport\s+)?v?2\.\d+)\))+\s*$/i;
+
+// Strips PR, commit, author and release line suffixes, so the same backport
+// reads the same on every release line.
 export function cleanEntry(entry: string): string {
   return entry
-    .replace(/\s*\((?:#\d+(?:,\s*[0-9a-f]{7,40})?)\)\s*$/i, "")
     .replace(/\s*\(conflicts\)/gi, "")
+    .replace(SUFFIX_RE, "")
     .replace(/\s{2,}/g, " ")
     .trim();
+}
+
+// How many entries the notes list under "### BREAKING CHANGES".
+export function countBreakingChanges(body: string): number {
+  return sectionLines(body, (name) => name === "breaking changes").filter(
+    (line) => /^- /.test(line),
+  ).length;
 }
 
 export function summarizeMinor(body: string): MinorSummary {
@@ -63,17 +76,16 @@ export function summarizeMinor(body: string): MinorSummary {
   if (/extended support release/i.test(body))
     labels.push("Extended Support Release");
 
-  const breakingChanges = sectionLines(
-    body,
-    (name) => name === "breaking changes",
-  ).filter((line) => /^- /.test(line)).length;
-
   const highlights = sectionLines(body, (name) => name === "features")
     .map((line) => /^####\s+(.+?)\s*$/.exec(line)?.[1])
     .filter((heading): heading is string => Boolean(heading))
     .slice(0, 4);
 
-  return { labels, breakingChanges, highlights };
+  return {
+    labels,
+    breakingChanges: countBreakingChanges(body),
+    highlights,
+  };
 }
 
 // Distinct user-facing entries across a batch of patch releases. Backports

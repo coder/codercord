@@ -9,6 +9,7 @@ import {
   HIGH_X932,
   LOW_3FMR,
   REPO,
+  release,
 } from "./testdata.js";
 
 const opts = {
@@ -67,6 +68,34 @@ describe("security card", () => {
     const critical = renderCard(card, opts).components[1];
     expect(high).toMatchObject({ accent_color: 0xf4900c });
     expect(critical).toMatchObject({ accent_color: 0xda373c });
+  });
+});
+
+describe("breaking changes on a patch card", () => {
+  const breaking =
+    "### BREAKING CHANGES\n\n- Refuse cross-origin requests (#1)\n";
+  const releases = [
+    release("v2.40.4", "2026-12-23T21:39:02Z"),
+    release("v2.40.3", "2026-12-22T22:36:42Z", breaking),
+    release("v2.39.8", "2026-12-22T22:16:34Z", breaking),
+  ];
+  const warning = (card: Parameters<typeof renderCard>[0]) =>
+    collectStrings(renderCard(card, opts).components).texts.find((t) =>
+      t.includes("Breaking changes"),
+    );
+
+  test("names every release that has them, even if a newer patch exists", () => {
+    expect(warning({ kind: "patch", releases })).toBe(
+      `⚠️ **Breaking changes**: read the notes for [v2.40.3](${releases[1].url}), [v2.39.8](${releases[2].url}) before upgrading`,
+    );
+    const { components } = renderCard({ kind: "patch", releases }, opts);
+    const parsed = parseMessage({ id: "1", createdAt: 0, components });
+    expect(parsed.kind).toBe("patch");
+    expect(parsed.tags.sort()).toEqual(["v2.39.8", "v2.40.3", "v2.40.4"]);
+  });
+
+  test("says nothing when there are none", () => {
+    expect(warning({ kind: "patch", releases: DEC_8 })).toBeUndefined();
   });
 });
 
