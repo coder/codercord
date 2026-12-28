@@ -81,11 +81,7 @@ export function summarizeMinor(body: string): MinorSummary {
     .filter((heading): heading is string => Boolean(heading))
     .slice(0, 4);
 
-  return {
-    labels,
-    breakingChanges: countBreakingChanges(body),
-    highlights,
-  };
+  return { labels, breakingChanges: countBreakingChanges(body), highlights };
 }
 
 // Distinct user-facing entries across a batch of patch releases. Backports
