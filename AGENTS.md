@@ -74,7 +74,8 @@ rules are pure functions in `src/lib/releases/planner.ts`, covered by
   the next poll.
 - **Patches**: batched until no new patch has appeared for
   `patchQuietMinutes` (2 hours), then one gray card with a "find your
-  version, update to" table. Pings `patchReleasesRoleId`.
+  version, update to" table. If any patch in the batch has breaking changes,
+  the card names those releases. Pings `patchReleasesRoleId`.
 - **High/Critical advisory** (published, public API only): orange (High) or
   red (Critical) card that pings both roles. A later High/Critical advisory
   whose fixed versions are already on the latest security card is edited

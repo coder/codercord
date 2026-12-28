@@ -24,7 +24,11 @@ import type {
   VersionRow,
 } from "./model.js";
 import { SEVERITY_RANK } from "./model.js";
-import { patchHighlights, summarizeMinor } from "./notes.js";
+import {
+  countBreakingChanges,
+  patchHighlights,
+  summarizeMinor,
+} from "./notes.js";
 import { compareLines, compareTags, lineOf } from "./version.js";
 
 export const COLORS = {
@@ -250,6 +254,18 @@ function renderPatch(card: PatchCard, opts: RenderOptions): RenderedMessage {
       )}`,
     ),
   ];
+
+  // Name the releases: the table links only the newest patch per line, and the
+  // breaking change may be in an earlier one.
+  const breaking = releases.filter((r) => countBreakingChanges(r.body) > 0);
+  if (breaking.length > 0) {
+    const links = breaking.map((r) => `[${r.tag}](${r.url})`).join(", ");
+    body.push(
+      text(
+        `⚠️ **Breaking changes**: read the notes for ${links} before upgrading`,
+      ),
+    );
+  }
 
   const highlights = patchHighlights(releases.map((r) => r.body));
   if (highlights.items.length > 0) {
